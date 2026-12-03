@@ -1,0 +1,29 @@
+import type {IncomingMessage, ServerResponse} from 'node:http';
+
+interface VercelLikeResponse extends ServerResponse {
+  status?: (code: number) => VercelLikeResponse;
+  json?: (payload: unknown) => void;
+}
+
+export default function handler(req: IncomingMessage, res: VercelLikeResponse): void {
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    res.statusCode = 405;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({error: 'Method not allowed.'}));
+    return;
+  }
+
+  const payload = {status: 'ok', runtime: 'vercel'};
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    const nextRes = res.status(200);
+    if (typeof nextRes.json === 'function') {
+      nextRes.json(payload);
+      return;
+    }
+  }
+
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(payload));
+}
